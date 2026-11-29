@@ -16,6 +16,7 @@
   --ink:#17191C; --ink-2:#454C55; --ink-3:#5F6670; --hair:#C7D2DA;
   --mag:#A3206F; --mag-2:#C04A8E; --mag-bg:#F8E8F1;
   --red:#B3261E; --red-bg:#FBEAE8; --green:#2C6A37;
+  --zip-lo:#cfe3ef; --zip-mid:#4f7595; --zip-hi:#17191c;
   --sans:"Public Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --sound:"Source Serif 4",Georgia,serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -28,14 +29,14 @@
   --water:#0B151F; --shoal:#13283A; --shoal-2:#0F1E2C;
   --ink:#DCE4EA; --ink-2:#AEBBC6; --ink-3:#93A2AF; --hair:#243749;
   --mag:#F28DC6; --mag-2:#D873AE; --mag-bg:#3A1631;
-  --red:#FF9A90; --red-bg:#3B1714; --green:#93D3A0; color-scheme:dark; --grad:#6B6249;
+  --red:#FF9A90; --red-bg:#3B1714; --green:#93D3A0; color-scheme:dark; --grad:#6B6249; --zip-lo:#1d3a52; --zip-mid:#6f98b8; --zip-hi:#e6edf2;
 }}
 :root[data-theme="dark"]{
   --land:#2A2418; --land-2:#383021; --land-ink:#EADFBF; --land-ink-2:#C9BC98;
   --water:#0B151F; --shoal:#13283A; --shoal-2:#0F1E2C;
   --ink:#DCE4EA; --ink-2:#AEBBC6; --ink-3:#93A2AF; --hair:#243749;
   --mag:#F28DC6; --mag-2:#D873AE; --mag-bg:#3A1631;
-  --red:#FF9A90; --red-bg:#3B1714; --green:#93D3A0; color-scheme:dark; --grad:#6B6249;
+  --red:#FF9A90; --red-bg:#3B1714; --green:#93D3A0; color-scheme:dark; --grad:#6B6249; --zip-lo:#1d3a52; --zip-mid:#6f98b8; --zip-hi:#e6edf2;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scrollbar-color:var(--ink-3) var(--shoal-2)}
@@ -136,6 +137,7 @@ select.field{padding-right:28px;appearance:none;background-image:linear-gradient
 .sheet-h h2{font-size:19px;line-height:1.25}
 .sheet-h .sound{font-size:38px;grid-row:span 2}
 .sheet-h .where{font-size:13px;color:var(--ink-2)}
+.sheet-h .soon{color:var(--red)}
 .sheet-b{padding:14px 18px 18px;display:grid;gap:14px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .status-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)}
@@ -419,7 +421,7 @@ function pick(k,scroll){
   const pts=c.rank_points.filter(p=>p.points).map(p=>{const m=/^Model read/.test(p.why);return `<li class="${m?"m":""}"><b class="${p.points<0?"neg":""}">${p.points>0?"+":""}${p.points}</b><span>${esc(p.why)}</span></li>`}).join("");
   $("#detail").innerHTML=`<article class="sheet" aria-label="Lead detail">
    <div class="sheet-h"><h2>${esc(c.address)}</h2><span class="sound" aria-label="Score ${c.rank_score}">${c.rank_score}</span>
-    <span class="where">${esc(c.village)} · ${soon?`next hearing <b class="mag" style="color:var(--red)">${esc(c.last_seen)}</b>`:`last heard ${esc(c.last_seen)}`} · ${c.hearings} hearing${c.hearings>1?"s":""}</span></div>
+    <span class="where">${esc(c.village)} · ${soon?`next hearing <b class="soon">${esc(c.last_seen)}</b>`:`last heard ${esc(c.last_seen)}`} · ${c.hearings} hearing${c.hearings>1?"s":""}</span></div>
    <div class="sheet-b">
     <div class="status-row"><span>Status</span><div class="seg" role="group" aria-label="Lead status">${STATUSES.map(([v,l])=>`<button data-s="${v}" aria-pressed="${s===v}">${l}</button>`).join("")}</div>${STATIC?`<span>saved in this browser</span>`:""}</div>
     <p class="filing">${esc(c.description)}</p>
@@ -474,8 +476,8 @@ function openCandidate(k){
 /* ---------- Market map ---------- */
 const LAYERS=[
   {id:"falmouth",ids:["wlq-three"],m:true,sw:`<i class="beam" style="background:var(--mag)"></i>`,name:"Falmouth leads",sub:"Beam height = lead score. Strong fits pulse. Click one to open it."},
-  {id:"look",ids:["wlq-look-heat"],sw:`<i style="background:radial-gradient(circle,#4f7595,#cfe3ef 55%,transparent 72%)"></i>`,name:"Rebuild lookalikes",sub:"Density of the top 10% of Falmouth parcels by Longfellow profile score. No addresses."},
-  {id:"boston",ids:["wlq-zip-fill","wlq-zip-line","wlq-zip-label"],sw:`<i style="background:linear-gradient(90deg,#cfe3ef,#4f7595,var(--ink))"></i>`,name:"Boston $250K+ permits",sub:"ZIP boundaries raised 15 m per permit, last 12 months."},
+  {id:"look",ids:["wlq-look-heat"],sw:`<i style="background:radial-gradient(circle,var(--zip-mid),var(--zip-lo) 55%,transparent 72%)"></i>`,name:"Rebuild lookalikes",sub:"Density of the top 10% of Falmouth parcels by Longfellow profile score. No addresses."},
+  {id:"boston",ids:["wlq-zip-fill","wlq-zip-line","wlq-zip-label"],sw:`<i style="background:linear-gradient(90deg,var(--zip-lo),var(--zip-mid),var(--zip-hi))"></i>`,name:"Boston $250K+ permits",sub:"ZIP boundaries raised 15 m per permit, last 12 months."},
 ];
 async function loadMap(){
   const m=await get("/api/market"); if(!RADAR) RADAR=await get("/api/radar");
