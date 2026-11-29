@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en" data-static="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longfellow Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@1,8..60,300;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+/* World: a NOAA chart of Buzzards Bay. Chart black = computed by code from public records. Chart magenta = written or judged by a model. */
+:root{
+  --land:#F2E2B3; --land-2:#E8D49A; --land-ink:#3A3020; --land-ink-2:#5E5236;
+  --water:#FFFFFF; --shoal:#D3E8F3; --shoal-2:#EAF4FA;
+  --ink:#17191C; --ink-2:#454C55; --ink-3:#5F6670; --hair:#C7D2DA;
+  --mag:#A3206F; --mag-2:#C04A8E; --mag-bg:#F8E8F1;
+  --red:#B3261E; --red-bg:#FBEAE8; --green:#2C6A37;
+  --sans:"Public Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --sound:"Source Serif 4",Georgia,serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --gut:clamp(16px,3vw,40px); --grad:var(--ink);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --land:#2A2418; --land-2:#383021; --land-ink:#EADFBF; --land-ink-2:#C9BC98;
+  --water:#0B151F; --shoal:#13283A; --shoal-2:#0F1E2C;
+  --ink:#DCE4EA; --ink-2:#AEBBC6; --ink-3:#93A2AF; --hair:#243749;
+  --mag:#F28DC6; --mag-2:#D873AE; --mag-bg:#3A1631;
+  --red:#FF9A90; --red-bg:#3B1714; --green:#93D3A0; color-scheme:dark; --grad:#6B6249;
+}}
+:root[data-theme="dark"]{
+  --land:#2A2418; --land-2:#383021; --land-ink:#EADFBF; --land-ink-2:#C9BC98;
+  --water:#0B151F; --shoal:#13283A; --shoal-2:#0F1E2C;
+  --ink:#DCE4EA; --ink-2:#AEBBC6; --ink-3:#93A2AF; --hair:#243749;
+  --mag:#F28DC6; --mag-2:#D873AE; --mag-bg:#3A1631;
+  --red:#FF9A90; --red-bg:#3B1714; --green:#93D3A0; color-scheme:dark; --grad:#6B6249;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-color:var(--ink-3) var(--shoal-2)}
+body{margin:0;color:var(--ink);font:400 15px/1.55 var(--sans);font-variant-numeric:tabular-nums;
+  background:linear-gradient(to right,var(--shoal) 0 10px,var(--shoal-2) 10px 22px,transparent 22px calc(100% - 22px),var(--shoal-2) calc(100% - 22px) calc(100% - 10px),var(--shoal) calc(100% - 10px)),var(--water);min-height:100vh}
+::selection{background:var(--mag-bg);color:var(--ink)}
+input,textarea{caret-color:var(--mag)}
+a{color:var(--ink);text-decoration-color:var(--ink-3);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--mag);outline-offset:2px}
+svg.i{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+.mag{color:var(--mag)} .muted{color:var(--ink-2)} .small{font-size:13.5px}
+
+/* Land rail: header + tabs on buff, closed by a graduated neatline like a chart border */
+.rail{background:var(--land);color:var(--land-ink);position:sticky;top:0;z-index:1000}
+.rail::after{content:"";display:block;height:6px;border-top:1.5px solid var(--grad);
+  background:repeating-linear-gradient(90deg,var(--grad) 0 24px,var(--land) 24px 48px);border-bottom:1px solid var(--grad)}
+.rail-in{max-width:1360px;margin:0 auto;padding:14px var(--gut) 0;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto;min-width:0}
+.rose{width:38px;height:38px;flex:none;color:var(--land-ink)}
+.brand h1{margin:0;font-size:19px;line-height:1.15;font-weight:700;letter-spacing:-.01em;color:var(--land-ink)}
+.brand p{margin:2px 0 0;font-size:13px;color:var(--land-ink-2)}
+.inks{display:flex;gap:14px;font-size:12.5px;color:var(--land-ink)}
+.inks span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.inks i{width:11px;height:11px;background:var(--land-ink)} .inks i.m{background:var(--mag)}
+.toolbtn{height:34px;min-width:34px;display:inline-grid;place-items:center;padding:0 10px;border:1px solid var(--land-ink-2);background:transparent;color:var(--land-ink);font:500 13px var(--sans);cursor:pointer;text-decoration:none;white-space:nowrap}
+.toolbtn:hover{background:var(--land-2)}
+.tabs{max-width:1360px;margin:6px auto 0;padding:0 var(--gut);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tab{position:relative;height:42px;padding:0 14px;border:0;background:none;color:var(--land-ink-2);font:600 14px var(--sans);cursor:pointer;white-space:nowrap}
+.tab:hover,.tab[aria-selected="true"]{color:var(--land-ink)}
+.tab[aria-selected="true"]::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:3px;background:var(--land-ink)}
+
+main{max-width:1360px;margin:0 auto;padding:28px calc(var(--gut) + 12px) 64px}
+.stack{display:grid;gap:36px}
+h2{margin:0 0 4px;font-size:17px;font-weight:700;letter-spacing:-.005em}
+.lede{margin:0 0 16px;color:var(--ink-2);max-width:75ch;font-size:14.5px}
+section.blk{border-top:1.5px solid var(--ink);padding-top:14px}
+
+/* Course line: the funnel as a plotted course, legs joined by arrows */
+.course{display:flex;align-items:center;flex-wrap:wrap;border:1px dashed var(--ink-3);padding:14px 18px;gap:8px 0}
+.leg{display:flex;align-items:center}
+.courses{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.leg .v{display:block;font-size:30px;font-weight:600;line-height:1.05;letter-spacing:-.02em}
+.leg .l{display:block;font-size:13px;color:var(--ink-2);max-width:18ch}
+.leg.m .v,.leg.m .l{color:var(--mag)}
+.arrow{width:46px;height:14px;margin:0 14px;color:var(--ink-3);transform-origin:left center}
+.course.draw .arrow{animation:leg .6s var(--ease) both}
+.course.draw .leg:nth-child(3) .arrow{animation-delay:.12s}.course.draw .leg:nth-child(4) .arrow{animation-delay:.24s}.course.draw .leg:nth-child(5) .arrow{animation-delay:.36s}
+@keyframes leg{from{transform:scaleX(0);opacity:.2}to{transform:none;opacity:1}}
+
+/* Radar split */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:32px;align-items:start}
+.list-head{display:flex;align-items:end;justify-content:space-between;gap:12px;padding-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--ink)}
+.seg button{border:0;background:var(--water);color:var(--ink);font:600 13px var(--sans);padding:7px 12px;cursor:pointer;min-height:34px}
+.seg button+button{border-left:1px solid var(--ink)}
+.seg button:hover{background:var(--shoal-2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--water)}
+.list{max-height:720px;overflow:auto;border-top:1px solid var(--ink);scrollbar-width:thin}
+.row{display:grid;grid-template-columns:64px 1fr;gap:12px;width:100%;padding:12px 10px 12px 0;border:0;border-bottom:1px dotted var(--ink-3);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row:hover{background:var(--shoal-2)}
+.row[aria-current="true"]{background:var(--shoal)}
+.sound{font:300 italic 30px/1 var(--sound);text-align:right;color:var(--ink-2);padding-top:2px}
+.row[aria-current="true"] .sound{color:var(--ink)}
+.row .d{display:block;font-size:14.5px;font-weight:600;line-height:1.4}
+.row .m{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--ink-2);margin-top:3px}
+.row .m .soon{color:var(--red);font-weight:600}
+
+.sheet{border:1px solid var(--ink);padding:20px 22px 34px;position:sticky;top:140px;max-height:calc(100vh - 160px);overflow:auto;scrollbar-width:thin;background:var(--water);
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent)}
+.sheet-top{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.sheet h3{margin:0;font-size:23px;line-height:1.2;font-weight:700;letter-spacing:-.01em}
+.sheet .sound{font-size:40px}
+.filing{margin:8px 0 12px;font-size:15px;max-width:65ch}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tag{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;font-size:12.5px;font-weight:600;border:1px solid var(--ink);color:var(--ink);text-decoration:none}
+.tag.m{border-color:var(--mag);color:var(--mag)}
+.tag.red{border-color:var(--red);color:var(--red)}
+.tag svg.i{width:14px;height:14px}
+.read{border:1px solid var(--mag);background:var(--mag-bg);color:var(--mag);padding:10px 12px;font-size:14px;margin:0 0 12px}
+.warn{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--red);background:var(--red-bg);color:var(--red);font-size:13.5px;margin:0 0 12px}
+table.facts{width:100%;border-collapse:collapse;font-size:14px}
+table.facts td{padding:7px 0;border-top:1px dotted var(--ink-3);vertical-align:top}
+table.facts td:first-child{color:var(--ink-2);padding-right:12px}
+table.facts td:nth-child(2){font-weight:600;text-align:right;white-space:nowrap}
+table.facts td:last-child{text-align:right;padding-left:12px;width:1%}
+.src{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.02em;padding:1px 6px;border:1px solid var(--hair);color:var(--ink-3);white-space:nowrap}
+.pts{list-style:none;margin:12px 0 0;padding:0;font-size:13.5px}
+.pts li{display:grid;grid-template-columns:44px 1fr;gap:8px;padding:3px 0}
+.pts b{text-align:right}
+.pts b.neg{color:var(--red)}
+.agent{margin-top:18px;padding-top:14px;border-top:1.5px solid var(--ink)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:42px;padding:0 16px;border:1px solid var(--ink);font:600 14px var(--sans);cursor:pointer;display:inline-flex;align-items:center;gap:8px;background:var(--water);color:var(--ink)}
+.btn:hover{background:var(--shoal-2)}
+.btn.primary{background:var(--ink);color:var(--water)}
+.btn.primary:hover{background:var(--ink-2)}
+.btn:disabled{opacity:.55;cursor:progress}
+.brief{margin:0 0 4px;color:var(--mag)}
+#diveout:not(:empty){margin-bottom:16px;padding-bottom:14px;border-bottom:1px dotted var(--ink-3)}
+.brief p{margin:0 0 10px;max-width:68ch}
+.brief ul{margin:0 0 10px;padding-left:18px}
+.next{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--mag);background:var(--mag-bg);color:var(--mag);font-weight:600}
+.verify{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-top:10px;color:var(--green)}
+.verify.bad{color:var(--red)}
+.meta{font-size:12.5px;color:var(--ink-3);margin-top:8px}
+details summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.trace{list-style:none;margin:0;padding:0;font-size:13px}
+.trace li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;padding:8px 0;border-bottom:1px dotted var(--hair)}
+.trace .k{font-family:var(--mono);font-size:12px;color:var(--ink-2);word-break:break-word}
+.trace .t{color:var(--ink-3)}
+.empty{border:1px dashed var(--ink-3);padding:28px;color:var(--ink-2)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.sk{height:120px;background:var(--shoal-2);border:1px dotted var(--ink-3)}
+
+/* Tables */
+.tbl{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{font-size:12px;font-weight:600;color:var(--ink-2);text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+table.t td{padding:10px;border-bottom:1px dotted var(--ink-3);vertical-align:top}
+table.t .r{text-align:right}
+table.t tr.m td:first-child{color:var(--mag)}
+table.t tr.win td{background:var(--shoal)}
+.takeaway{font-size:16px;line-height:1.6;margin:16px 0 8px;max-width:78ch}
+ul.notes{margin:8px 0 0;padding-left:18px;color:var(--ink-2);font-size:13.5px}
+ul.notes li{margin:4px 0}
+.lbl-row{display:grid;grid-template-columns:1fr auto;gap:12px;padding:10px 0;border-bottom:1px dotted var(--ink-3);align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.grid2>*,.stack>*{min-width:0}
+
+/* Map: the chart sits inside a double neatline */
+.mapwrap{position:relative;height:660px;border:1.5px solid var(--ink);outline:5px solid var(--water);box-shadow:0 0 0 6.5px var(--ink);margin:14px 7px 0;background:var(--shoal)}
+#map{position:absolute;inset:0}
+.mctl{position:absolute;left:12px;top:12px;z-index:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mcap{position:absolute;left:12px;bottom:34px;z-index:2;max-width:520px;padding:10px 14px;background:var(--land);color:var(--land-ink);border:1px solid var(--ink);font-size:14px;line-height:1.45;transition:opacity .3s var(--ease),transform .3s var(--ease)}
+.mcap:empty{opacity:0;transform:translateY(6px);pointer-events:none}
+.mleg{position:absolute;right:12px;bottom:34px;z-index:2;display:grid;gap:5px;padding:10px 12px;background:var(--water);border:1px solid var(--ink);font-size:12.5px;color:var(--ink)}
+.mleg i{display:inline-block;width:11px;height:11px;margin-right:7px;vertical-align:-1px}
+.mleg i.beam{width:4px;height:14px;margin:0 10px 0 3px;vertical-align:-3px}
+.mfail{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--ink-2)}
+.office{display:flex;align-items:center;gap:7px;pointer-events:none}
+.office i{width:11px;height:11px;background:var(--ink);transform:rotate(45deg);outline:2px solid var(--water)}
+.office span{padding:3px 7px;background:var(--land);color:var(--land-ink);border:1px solid var(--ink);font-size:11.5px;line-height:1.3;white-space:nowrap}
+.office b{display:block;font-size:12px}
+.wlq-pop .maplibregl-popup-content{background:var(--water);color:var(--ink);border:1px solid var(--ink);border-radius:0;padding:8px 10px;font:13px/1.45 var(--sans);box-shadow:0 4px 14px rgb(0 0 0 / .18)}
+.wlq-pop .maplibregl-popup-content span{color:var(--mag);font-weight:600}
+.wlq-pop .maplibregl-popup-tip{display:none}
+.mapwrap .maplibregl-ctrl-group{border-radius:0;box-shadow:none;border:1px solid var(--ink)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media (max-width:980px){.split,.grid2,.courses{grid-template-columns:1fr}.sheet{position:static;max-height:none;-webkit-mask-image:none;mask-image:none;padding-bottom:20px}}
+@media (max-width:640px){
+  body{background:var(--water)}
+  .rail{position:static}.brand p,.toolbtn[href]{display:none}.rail-in{padding-top:12px;gap:10px;flex-wrap:wrap}
+  .brand h1{font-size:17px}.inks{order:3;flex-basis:100%;gap:12px;font-size:12px;flex-wrap:wrap;padding-bottom:2px}
+  .tabs{flex-wrap:wrap;margin-top:4px;row-gap:0}.tab{height:38px;padding:0 10px;font-size:13.5px}.tab[aria-selected="true"]::after{left:10px;right:10px}
+  main{padding:20px 16px 48px}.list{max-height:62vh}
+  .course{flex-direction:column;align-items:flex-start;padding:14px 16px;gap:0}
+  .leg{flex-direction:column;align-items:flex-start}
+  .arrow{width:26px;height:12px;margin:6px 0 6px -4px;transform:rotate(90deg)}
+  .course.draw .arrow{animation:none}
+  .leg .v{font-size:26px}.leg .l{max-width:none}
+  .mapwrap{height:480px}.mleg{display:none}.mcap{bottom:12px;right:12px}.mctl{right:52px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+ <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 18h.01"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+ <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
+ <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+</svg>
+
+<header class="rail">
+ <div class="rail-in">
+  <div class="brand">
+   <svg class="rose" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2">
+    <circle cx="20" cy="20" r="18"/><circle cx="20" cy="20" r="13" stroke-dasharray="1.2 2.2"/>
+    <path d="M20 2v36M2 20h36" stroke-width=".8"/>
+    <path d="M20 4l3.2 12.8L20 20l-3.2-3.2z" fill="currentColor"/><path d="M20 36l-3.2-12.8L20 20l3.2 3.2z"/>
+    <path d="M36 20l-12.8 3.2L20 20l3.2-3.2zM4 20l12.8-3.2L20 20l-3.2 3.2z" stroke-width=".9"/>
+   </svg>
+   <div><h1>Longfellow Early-Signal Radar</h1><p>Public records for Longfellow Design Build's home market, Falmouth and Boston</p></div>
+  </div>
+  <div class="inks" aria-label="How to read the colours"><span><i></i>From public records, computed by code</span><span><i class="m"></i>Written or judged by a model</span></div>
+  <a class="toolbtn" id="proto" href="/inbound">Earlier prototype</a>
+  <button class="toolbtn" id="theme" type="button" aria-label="Switch color theme"><svg class="i"><use href="#i-moon"/></svg></button>
+ </div>
+ <div class="tabs" role="tablist" aria-label="Sections">
+  <button class="tab" role="tab" id="t-radar" aria-controls="p-radar" aria-selected="true">Radar</button>
+  <button class="tab" role="tab" id="t-eval" aria-controls="p-eval" aria-selected="false" tabindex="-1">Eval on real labels</button>
+  <button class="tab" role="tab" id="t-map" aria-controls="p-map" aria-selected="false" tabindex="-1">Where to advertise</button>
+  <button class="tab" role="tab" id="t-cost" aria-controls="p-cost" aria-selected="false" tabindex="-1">Cost</button>
+  <button class="tab" role="tab" id="t-src" aria-controls="p-src" aria-selected="false" tabindex="-1">Sources &amp; licenses</button>
+ </div>
+</header>
+
+<main>
+<section id="p-radar" role="tabpanel" aria-labelledby="t-radar"><div class="stack" id="radarout"><div class="sk"></div></div></section>
+<section id="p-eval" role="tabpanel" aria-labelledby="t-eval" hidden><div class="stack" id="evalout"></div></section>
+<section id="p-map" role="tabpanel" aria-labelledby="t-map" hidden><div class="stack" id="mapout"></div></section>
+<section id="p-cost" role="tabpanel" aria-labelledby="t-cost" hidden><div class="stack" id="costout"></div></section>
+<section id="p-src" role="tabpanel" aria-labelledby="t-src" hidden><div class="stack" id="srcout"></div></section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ic=(n,cls="i")=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const courseArrow=`<svg class="arrow" viewBox="0 0 46 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 7h41M36 2l6 5-6 5"/></svg>`;
+const usd=n=>"$"+Math.round(n).toLocaleString();
+const cents=n=>n<0.01?`$${n.toFixed(4)}`:`$${n.toFixed(2)}`;
+const human=s=>String(s??"").replace(/_/g," ");
+const pct=x=>`${Math.round(x*100)}%`;
+/* data-static="1" is the GitHub Pages copy: JSON snapshots instead of the API, read-only. */
+const STATIC=document.documentElement.dataset.static==="1";
+const get=async u=>(await fetch(STATIC?u.replace(/^\/api\/(\w+).*$/,"api/$1.json"):u)).json();
+let RUNS=null;
+const today=new Date().toISOString().slice(0,10);
+let RADAR, ADDR={}, MODEL="gpt-6-luna", MAP3D=null;
+const reducedMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* The one authored moment: each course is plotted leg by leg while its numbers count up. */
+const fmtOf=f=>f==="usdm"?v=>"$"+Math.round(v/1e6)+"M":v=>Math.round(v).toLocaleString();
+function countUp(scope){
+  scope.querySelectorAll("[data-count]").forEach(el=>{
+    const end=+el.dataset.count, fmt=fmtOf(el.dataset.fmt);
+    if(reducedMotion()){el.textContent=fmt(end);return}
+    const t0=performance.now(), d=900;
+    const step=t=>{const k=Math.min((t-t0)/d,1);el.textContent=fmt(end*(1-Math.pow(1-k,4)));if(k<1)requestAnimationFrame(step)};
+    requestAnimationFrame(step);
+  });
+  scope.querySelectorAll(".course").forEach(c=>c.classList.add("draw"));
+}
+const leg=(v,l,m=false,fmt="")=>({v,l,m,fmt});
+const legs=a=>a.map((x,i)=>`<div class="leg${x.m?" m":""}">${i?courseArrow:""}<div><span class="v" data-count="${x.v}"${x.fmt?` data-fmt="${x.fmt}"`:""}>${fmtOf(x.fmt)(x.v)}</span><span class="l">${x.l}</span></div></div>`).join("");
+
+function openCandidate(k){
+  selectTab($("#t-radar"));
+  const c=RADAR.candidates.find(x=>x.item_key===k); if(!c)return;
+  if(c.read.fit!=="strong"){const all=document.querySelector('#p-radar .seg [data-f="all"]'); if(all&&all.getAttribute("aria-pressed")!=="true")all.click();}
+  const row=document.querySelector(`#clist .row[data-k="${CSS.escape(k)}"]`);
+  if(row){row.click();row.scrollIntoView({block:"center",behavior:reducedMotion()?"auto":"smooth"});}
+}
+
+/* Theme: day chart / night chart */
+const root=document.documentElement;
+function applyTheme(t){ if(t) root.dataset.theme=t; else delete root.dataset.theme;
+  const dark=t? t==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  $("#theme").innerHTML=ic(dark?"sun":"moon"); $("#theme").setAttribute("aria-label",dark?"Switch to day chart":"Switch to night chart");}
+try{applyTheme(localStorage.getItem("wlq-theme"))}catch{applyTheme(null)}
+if(STATIC) $("#proto").remove();
+$("#theme").onclick=()=>{const dark=root.dataset.theme? root.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const t=dark?"light":"dark"; applyTheme(t); try{localStorage.setItem("wlq-theme",t)}catch{}};
+
+/* Tabs */
+const tabs=[...document.querySelectorAll('[role="tab"]')];
+const loaders={"t-eval":loadEval,"t-map":loadMap,"t-cost":loadCost,"t-src":loadSources};
+const loaded=new Set();
+function selectTab(t){tabs.forEach(x=>{const on=x===t;x.setAttribute("aria-selected",on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute("aria-controls")).hidden=!on});
+  if(loaders[t.id]&&!loaded.has(t.id)){loaded.add(t.id);loaders[t.id]()} if(t.id==="t-map"&&MAP3D)setTimeout(()=>MAP3D.resize(),50);}
+tabs.forEach((t,i)=>{t.onclick=()=>selectTab(t);t.onkeydown=e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;const n=tabs[(i+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];n.focus();selectTab(n);}});
+
+/* ---------------- Radar ---------------- */
+async function loadRadar(){
+  RADAR=await get("/api/radar"); const f=RADAR.funnel;
+  ADDR={}; RADAR.candidates.forEach(c=>{const a=c.address.toLowerCase(); ADDR[a]=(ADDR[a]||0)+1;});
+  const strongProps=new Set(RADAR.candidates.filter(c=>c.read.fit==="strong").map(c=>c.address.toLowerCase())).size;
+  $("#radarout").innerHTML=`<section>
+    <h2>A teardown or addition shows up here before the building permit</h2>
+    <p class="lede">Falmouth Conservation Commission agendas, ${esc(RADAR.date_range[0])} to ${esc(RADAR.date_range[1])}. Falmouth has 5 of Longfellow's 13 published projects (counting Woods Hole). Code drops the obvious noise first, so the model only reads what code could not settle.</p>
+    <div class="course">${legs([leg(f.raw_agenda_items,"agenda items"),leg(f.distinct_filings,"distinct filings, repeat hearings merged"),leg(f.dropped_by_code,"dropped by code: docks, septic, plantings"),
+      leg(f.read_by_model,`read by ${esc(RADAR.model)} for ${cents(RADAR.model_cost_usd)} in total`,true),leg(f.strong,`strong-fit filings at ${strongProps} properties, plus ${f.candidates-f.strong} possible`,true)])}</div>
+   </section>
+   <div class="split">
+    <section><div class="list-head"><h2>Ranked candidates</h2>
+      <div class="seg" role="group" aria-label="Filter candidates"><button aria-pressed="true" data-f="strong">Strong</button><button aria-pressed="false" data-f="all">All</button></div></div>
+     <div class="list" id="clist"></div></section>
+    <div id="detail"><div class="empty"><b>Pick a candidate</b>See the public record behind it, which parts a model judged, and run the research agent.</div></div>
+   </div>`;
+  document.querySelectorAll('#p-radar .seg [data-f]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#p-radar .seg [data-f]').forEach(x=>x.setAttribute("aria-pressed",x===b));renderList(b.dataset.f)});
+  renderList("strong"); countUp($("#radarout"));
+  const first=$("#clist .row"); if(first&&matchMedia("(min-width: 981px)").matches) first.click();
+}
+function renderList(filter){
+  const rows=RADAR.candidates.filter(c=>filter==="all"||c.read.fit==="strong");
+  $("#clist").innerHTML=rows.map(c=>{const soon=c.last_seen>today;
+    return `<button class="row" data-k="${c.item_key}"><span class="sound" aria-label="Score ${c.rank_score}">${c.rank_score}</span><span><span class="d">${esc(c.description)}</span>
+   <span class="m"><span>${esc(c.address)}, ${esc(c.village)}</span><span class="mag">${esc(human(c.read.scope))}</span><span class="${soon?"soon":""}">${soon?"hearing":"last heard"} ${esc(c.last_seen)}</span>${c.hearings>1?`<span>${c.hearings} hearings</span>`:""}${ADDR[c.address.toLowerCase()]>1?`<span>${ADDR[c.address.toLowerCase()]} filings at this address</span>`:""}</span></span></button>`}).join("");
+  document.querySelectorAll("#clist .row").forEach(r=>r.onclick=()=>{document.querySelectorAll("#clist .row").forEach(x=>x.removeAttribute("aria-current"));r.setAttribute("aria-current","true");showDetail(r.dataset.k);
+    if(!matchMedia("(min-width: 981px)").matches) $("#detail").scrollIntoView({block:"start",behavior:reducedMotion()?"auto":"smooth"});});
+}
+const FACTS=["town","use","year_built","living_area_sqft","lot_acres","land_share","total_value","last_sale_date","assessment_fy","flood_zone","in_sfha"];
+function fv(k,v){ if(k==="land_share")return pct(v); if(k==="year_built"||k==="assessment_fy")return String(v); if(/value|price/.test(k))return usd(v); if(typeof v==="boolean")return v?"yes":"no"; return typeof v==="number"?v.toLocaleString():v;}
+function showDetail(k){
+  const c=RADAR.candidates.find(x=>x.item_key===k), soon=c.last_seen>today;
+  const facts=FACTS.filter(f=>c.facts[f]).map(f=>`<tr><td>${esc(c.facts[f].label)}</td><td>${esc(fv(f,c.facts[f].value))}</td><td><span class="src">${esc(c.facts[f].source.replace("_"," "))}</span></td></tr>`).join("");
+  const pts=c.rank_points.filter(p=>p.points).map(p=>`<li><b class="${p.points<0?"neg":""}">${p.points>0?"+":""}${p.points}</b><span>${esc(p.why)}</span></li>`).join("");
+  $("#detail").innerHTML=`<article class="sheet">
+   <div class="sheet-top"><h3>${esc(c.address)}, ${esc(c.village)}</h3><span class="sound" aria-label="Score ${c.rank_score}">${c.rank_score}</span></div>
+   <p class="filing">${esc(c.description)}</p>
+   <div class="tags"><span class="tag m">${esc(c.read.fit)} fit</span><span class="tag m">${esc(human(c.read.scope))}</span>${soon?`<span class="tag red">hearing ${esc(c.last_seen)}</span>`:""}<a class="tag" href="${esc(c.source_url)}" target="_blank" rel="noopener">Agenda PDF ${ic("ext")}</a></div>
+   <p class="read"><b>Model read</b> (${cents(c.read.cost_usd)}): “${esc(c.read.reason)}”</p>
+   <div class="btns" style="margin:0 0 14px"><button class="btn primary" id="dive">${ic("arrow")}<span>Run research agent</span></button>${STATIC?"":`<button class="btn" id="redive">Re-run live</button>`}</div>
+   <div id="diveout"></div>
+   ${c.notes.length?`<div class="warn">${ic("alert")}<div>${c.notes.map(esc).join(" ")}</div></div>`:""}
+   <table class="facts"><tbody>${facts}</tbody></table>
+   <ul class="pts" aria-label="How the score adds up">${pts}</ul>
+   <div class="agent"><h2>About the research agent</h2>
+    <p class="lede" style="margin:0">The model chooses which public records to pull (property, flood zone, filing history, Longfellow's comparable projects), then writes a brief. Code checks every number in it against what the tools returned.</p></div></article>`;
+  $("#dive").onclick=()=>dive(k,false); if(!STATIC) $("#redive").onclick=()=>dive(k,true);
+}
+async function dive(k,refresh){
+  const btn=$("#dive"); btn.disabled=true; $("#diveout").innerHTML=`<div class="sk" style="height:140px" role="status" aria-label="Running the research agent"></div>`;
+  let r; if(STATIC){ try{ RUNS=RUNS||await get("/api/agent_runs"); r=RUNS[k]||{error:"No saved run for this filing in the online copy. The local server runs the agent on demand."}; }catch(e){ r={error:"Could not load the saved agent runs."}; } }
+  else try{ r=await (await fetch("/api/deep_dive",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({item_key:k,model:MODEL,refresh})})).json(); }
+  catch(e){ r={error:"The server did not answer. Check that it is running, then try again."}; }
+  btn.disabled=false;
+  if(r.error||r.detail){$("#diveout").innerHTML=`<div class="warn">${ic("alert")}<div>${esc(r.error||r.detail)}</div></div>`;return}
+  const b=r.brief,u=r.usage;
+  const tr=r.trace.map(t=>t.type==="tool"?`<li><span>${ic("file")}</span><div><b>${esc(t.name)}</b> <span class="k">${esc(JSON.stringify(t.args))}</span><div class="k">${esc(JSON.stringify(t.result).slice(0,180))}…</div></div><span class="t">${t.ms} ms</span></li>`
+    :`<li><span class="mag">${ic("pen")}</span><div><b class="mag">model turn</b> <span class="k">${t.tool_requests.length?"asked for: "+esc(t.tool_requests.join(", ")):"wrote the brief"}</span></div><span class="t">${t.ms} ms</span></li>`).join("");
+  $("#diveout").innerHTML=`<div class="brief"><p><b>${esc(b.project_read)}</b></p><p>${esc(b.why_it_fits)}</p>
+   <p class="small"><b>Closest Longfellow project:</b> ${esc(b.comparable_project)}</p>
+   <p class="small"><b>Why it might not be a lead:</b></p><ul class="small">${b.risks.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+   <div class="next">${ic("arrow")}<span>${esc(b.rep_next_step)}</span></div></div>
+   <div class="verify ${r.unsupported_numbers.length?"bad":""}">${ic(r.unsupported_numbers.length?"alert":"check")}${r.unsupported_numbers.length?`Numbers not found in the tool results: ${esc(r.unsupported_numbers.join(", "))}`:"Every number in the brief appears in a tool result"}</div>
+   <p class="meta">${esc(u.model)} · ${u.turns} model turns · ${u.tool_calls} tool calls · ${(u.input_tokens+u.cache_read_tokens).toLocaleString()} in / ${u.output_tokens.toLocaleString()} out · ${cents(u.cost_usd)} · ${(u.latency_ms/1000).toFixed(1)} s${r.cached_at?` · saved run from ${esc(r.cached_at)} UTC`:""}</p>
+   <details><summary class="small">Agent trace</summary><ul class="trace">${tr}</ul></details>`;
+}
+
+/* ---------------- Eval ---------------- */
+function takeaway(arms){
+  const rules=arms.filter(a=>!a.model), models=arms.filter(a=>a.model).sort((a,b)=>a.cost_per_1k-b.cost_per_1k);
+  if(!models.length) return "";
+  const q=rules.reduce((a,b)=>a.f1>b.f1?a:b), small=models[0], big=models[models.length-1];
+  let t=`The best free query (${esc(q.arm.split(" (")[0])}) gets F1 ${q.f1.toFixed(2)}. Reading the text with <span class="mag">${esc(small.arm)}</span> lifts that to ${small.f1.toFixed(2)} for ${cents(small.cost_per_1k)} per 1,000 permits, and cuts false alarms on $100–249K jobs from ${esc(q.hard_negative_false_alarms)} to ${esc(small.hard_negative_false_alarms)}.`;
+  if(big!==small) t+=` <span class="mag">${esc(big.arm)}</span> adds ${(big.f1-small.f1).toFixed(2)} F1 at ${Math.round(big.cost_per_1k/small.cost_per_1k)}× the cost.`;
+  t+=` Every approach misses about a third of big jobs. In the small model's 78 misses on run 1 (checked by hand), only 5 had thin text; most are expensive versions of ordinary-sounding work (a $315K bathroom gut in a high-end unit, a $987K roof on a housing project). Scope words don't carry price, so the next input to add is the building itself (assessed value, units, size) from parcel data.`;
+  return `<p class="takeaway">${t}</p>`;
+}
+async function loadEval(){
+  const e=await get("/api/permit_eval"); let h="";
+  if(!e.available){$("#evalout").innerHTML=`<div class="empty"><b>No eval results yet</b>Run <code>uv run python -m wlq.permit_eval</code>, then reload.</div>`;return}
+  const best=Math.max(...e.arms.map(a=>a.f1));
+  h+=`<section><h2>Can you tell a $250K+ job from its permit text?</h2>
+   <p class="lede">${e.n} real Boston permits, labels from the city's own data. ${esc(e.label_source)} Each approach sees the same permit with the cost hidden. Sample: ${esc(e.sample)}. Population: ${e.population.population.toLocaleString()} residential building permits, ${pct(e.population.prevalence)} of them $250K+. Model rows are in magenta; the best F1 is shaded.</p>
+   <div class="tbl"><table class="t"><thead><tr><th>Approach</th><th class="r">Precision</th><th class="r">Recall</th><th class="r">F1</th><th class="r">False alarms on $100–249K jobs</th><th class="r">Runs · spread</th><th class="r">Cost / 1,000 permits</th><th class="r">Median latency</th></tr></thead><tbody>
+   ${e.arms.map(a=>`<tr class="${a.model?"m ":""}${a.f1===best?"win":""}"><td><b>${esc(a.arm)}</b></td><td class="r">${pct(a.precision)}</td><td class="r">${pct(a.recall)}</td><td class="r">${a.f1.toFixed(2)}</td><td class="r">${esc(a.hard_negative_false_alarms)}</td><td class="r">${a.runs}${a.runs>1?` · F1 ${Math.min(...a.f1_runs).toFixed(2)}–${Math.max(...a.f1_runs).toFixed(2)}`:""}</td><td class="r">${a.cost_per_1k?cents(a.cost_per_1k):"$0"}</td><td class="r">${a.median_ms?a.median_ms+" ms":"—"}</td></tr>`).join("")}
+   </tbody></table></div>
+   ${takeaway(e.arms)}
+   <ul class="notes">${e.caveats.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></section>`;
+  h+=`<section class="blk"><h2>Where each approach was wrong (real permits)</h2>${Object.entries(e.misses).map(([arm,m])=>`<details><summary>${esc(arm)} · ${m.count} wrong</summary><div class="tbl"><table class="t"><thead><tr><th>Scope text</th><th class="r">Declared</th><th>Said</th></tr></thead><tbody>${m.examples.map(x=>`<tr><td class="small">${esc(x.scope_text)}${x.reason?`<div class="mag">“${esc(x.reason)}”</div>`:""}</td><td class="r">${usd(x.declared_valuation)}</td><td>${x.pred?"$250K+":"under"}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}</section>`;
+  h+=`<section class="blk" id="human"></section>`;
+  $("#evalout").innerHTML=h; loadHuman();
+}
+async function loadHuman(){
+  const [s,he]=await Promise.all([get("/api/labels"),get("/api/human_eval")]);
+  const done=s.filter(x=>x.label).length;
+  let h=`<h2>Falmouth triage checked against a person</h2><p class="lede">${s.length} real filings, sampled with a fixed seed. Labeled by Hemnaath, not by a model. ${done} of ${s.length} labeled.${STATIC?" This online copy is read-only; labeling runs on the local server.":""}</p>`;
+  if(he.arms) h+=`<div class="tbl"><table class="t"><thead><tr><th>Approach</th><th class="r">Agrees with the human</th><th class="r">Missed big projects</th><th class="r">False alarms</th></tr></thead><tbody>${he.arms.map(a=>`<tr><td><b>${esc(a.arm)}</b></td><td class="r">${a.agree}</td><td class="r">${a.fn}</td><td class="r">${a.fp}</td></tr>`).join("")}</tbody></table></div>`;
+  h+=`<details ${done<s.length&&!STATIC?"open":""}><summary class="small">Label filings</summary>${s.map(x=>`<div class="lbl-row"><div class="small">${esc(x.description)} <span class="muted">· ${esc(x.village)}</span></div><div class="seg" data-k="${x.item_key}">${["big_project","small_project","not_building"].map(l=>`<button aria-pressed="${x.label===l}" data-l="${l}"${STATIC?" disabled":""}>${human(l)}</button>`).join("")}</div></div>`).join("")}</details>`;
+  $("#human").innerHTML=h;
+  document.querySelectorAll("#human .seg button").forEach(b=>b.onclick=async()=>{const k=b.parentElement.dataset.k;
+    await fetch("/api/labels",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({item_key:k,label:b.dataset.l})});
+    b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));});
+}
+
+/* ---------------- Map ---------------- */
+async function loadMap(){
+  const m=await get("/api/market"); const bz=m.boston.by_zip; const fp=m.falmouth.points;
+  const vill=Object.entries(m.falmouth.by_village).sort((a,b)=>b[1].big-a[1].big);
+  const strong=fp.filter(p=>p.fit==="strong").length, bn=bz.reduce((a,z)=>a+z.n,0), btot=bz.reduce((a,z)=>a+z.total,0);
+  const unplaced=RADAR?RADAR.candidates.length-fp.length:0;
+  $("#mapout").innerHTML=`<section><h2>Where big home projects are being planned right now</h2>
+   <p class="lede">Aggregate counts only, no people. Magenta beams are Falmouth filings a model rated strong or possible; beam height is the rank score. Raised blocks are Boston ZIP codes drawn on their real Census boundaries, raised 15 m for every residential permit at $250K+ issued since ${esc(m.boston.since)} and shaded from shoal blue to full ink as the count grows, all counted by code. Candidate areas for location-targeted ads, to test against what the ad accounts already show.</p>
+   <div class="courses"><div class="course">${legs([leg(fp.length,"Falmouth filings on the chart",true),leg(strong,"of them strong fits, with pulsing rings",true)])}</div>
+    <div class="course">${legs([leg(bn,"Boston permits at $250K+ in 12 months"),leg(btot,"declared on those permits",false,"usdm")])}</div></div>
+   ${unplaced>0?`<p class="small muted" style="margin:10px 0 0">${unplaced} more Falmouth candidates stay on the Radar list only: the geocoder matched a different street (Beach St came back as Beach Rd) or found nothing, so their location is not trusted.</p>`:""}
+   <div class="mapwrap"><div id="map" role="application" aria-label="3D chart of Falmouth filings and Boston permit counts. The tables below hold the same data."></div>
+    <div class="mctl"><div class="seg" role="group" aria-label="Map view"><button aria-pressed="true" data-z="falmouth">Falmouth</button><button aria-pressed="false" data-z="boston">Boston</button><button aria-pressed="false" data-z="both">Both</button></div>
+     <button class="btn primary" id="tour" type="button">${ic("arrow")}<span>Play tour</span></button></div>
+    <div class="mcap" id="mcap" aria-live="polite"></div>
+    <div class="mleg"><span><i class="beam" style="background:var(--mag)"></i>Strong fit filing (model)</span><span><i class="beam" style="background:var(--mag-2);opacity:.55"></i>Possible fit filing (model)</span><span><i style="background:linear-gradient(90deg,#cfe3ef,#4f7595,var(--ink))"></i>Boston ZIP: 15 m per $250K+ permit (code)</span><span><i style="background:var(--ink);transform:rotate(45deg) scale(.8)"></i>Longfellow office</span></div></div>
+   <p class="small muted" style="margin:14px 0 0">${matchMedia("(pointer: coarse)").matches?"Tap a beam to open that filing on the Radar tab. Use two fingers to move, zoom and tilt the map.":"Click a beam to open that filing on the Radar tab. Ctrl or ⌘ + scroll to zoom, right-drag to tilt."} Basemap: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.</p></section>
+   <div class="grid2"><section class="blk"><h2>Falmouth by village</h2><div class="tbl"><table class="t"><thead><tr><th>Village</th><th class="r">Filings</th><th class="r">Strong fits</th></tr></thead><tbody>${vill.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="r">${c.all}</td><td class="r mag">${c.big}</td></tr>`).join("")}</tbody></table></div></section>
+   <section class="blk"><h2>Boston: top ZIP codes, $250K+ residential</h2><div class="tbl"><table class="t"><thead><tr><th>ZIP</th><th>Area</th><th class="r">Permits</th><th class="r">Declared total</th></tr></thead><tbody>${bz.slice(0,12).map(z=>`<tr><td>${esc(z.zip)}</td><td>${esc(z.neighborhood)}</td><td class="r">${z.n}</td><td class="r">${usd(z.total)}</td></tr>`).join("")}</tbody></table></div></section></div>`;
+  countUp($("#mapout"));
+  try{
+    const mod=await import(STATIC?"./map3d.js":"/static/map3d.js");
+    MAP3D=mod.init($("#map"),m,{onPick:openCandidate,caption:t=>{$("#mcap").textContent=t}});
+    window._map=MAP3D.map;
+  }catch(err){
+    console.error(err);
+    $("#map").innerHTML=`<div class="mfail">The 3D chart could not start in this browser (${esc(err.message)}). The tables below hold the same numbers.</div>`; return;
+  }
+  const tb=$("#tour"), setTour=on=>{tb.querySelector("span").textContent=on?"Stop tour":"Play tour"};
+  tb.onclick=async()=>{setTour(!MAP3D.isTouring()); await MAP3D.tour(); setTour(MAP3D.isTouring());};
+  document.querySelectorAll("#mapout [data-z]").forEach(b=>b.onclick=()=>{document.querySelectorAll("#mapout [data-z]").forEach(x=>x.setAttribute("aria-pressed",x===b));setTour(false);MAP3D.view(b.dataset.z)});
+}
+
+/* ---------------- Cost ---------------- */
+async function loadCost(){
+  const c=await get("/api/costs");
+  const total=c.by_purpose.reduce((a,r)=>a+r.usd,0), calls=c.by_purpose.reduce((a,r)=>a+r.calls,0);
+  $("#costout").innerHTML=`<section><h2>What every model call cost</h2>
+   <p class="lede">Logged per call: ${calls.toLocaleString()} calls, ${cents(total)} in total. Every row is model spend, so model names are in magenta.</p>
+   <div class="tbl"><table class="t"><thead><tr><th>Step</th><th>Model</th><th class="r">Calls</th><th class="r">Total</th><th class="r">Per call</th><th class="r">Per 1,000</th><th class="r">Avg latency</th></tr></thead><tbody>
+   ${c.by_purpose.map(r=>`<tr><td>${esc(r.purpose)}</td><td class="mag">${esc(r.model)}</td><td class="r">${r.calls.toLocaleString()}</td><td class="r">${cents(r.usd)}</td><td class="r">${cents(r.per_call)}</td><td class="r">${cents(r.per_call*1000)}</td><td class="r">${(r.avg_ms/1000).toFixed(1)} s</td></tr>`).join("")}</tbody></table></div>
+   <ul class="notes">${c.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></section>`;
+}
+
+/* ---------------- Sources ---------------- */
+async function loadSources(){
+  const [s,p]=await Promise.all([get("/api/sources"),get("/api/profile")]);
+  $("#srcout").innerHTML=`<section><h2>Source registry</h2><p class="lede">Ingest refuses a source that is missing any of these fields.</p><div class="tbl"><table class="t"><thead><tr><th>Source</th><th>License / terms</th><th>Automated access</th><th>Personal data</th><th>Vintage</th></tr></thead><tbody>
+   ${Object.values(s).map(x=>`<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a><div class="small muted">${esc(x.publisher||"")}</div></td><td class="small"><a href="${esc(x.license_url)}" target="_blank" rel="noopener">${esc(x.license)}</a><div class="muted">${esc(x.allowed_use||"")}</div></td><td class="small">${esc(x.robots||"")}</td><td class="small">${esc(x.personal_data||"")}</td><td class="small">${esc(x.vintage||"")}</td></tr>`).join("")}</tbody></table></div></section>
+   <section class="blk"><h2>What Longfellow builds (its own published projects)</h2><p class="lede">${esc(p.source)}</p>
+   <div class="tbl"><table class="t"><thead><tr><th>Project</th><th>Town</th><th>Kind</th><th class="r">Size</th></tr></thead><tbody>${p.projects.map(x=>`<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td>${esc(x.town)}</td><td>${esc(x.kind)}</td><td class="r">${x.sqft?x.sqft.toLocaleString()+" sf":"—"}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+
+loadRadar();
+</script>
+</body>
+</html>
