@@ -26,7 +26,7 @@ THREE.ColorManagement.enabled = false;
 
 export function init(el, data, { onPick, caption }) {
   if (!document.querySelector(`link[href="${CSS}"]`)) document.head.insertAdjacentHTML("beforeend", `<link rel="stylesheet" href="${CSS}">`);
-  const pts = data.falmouth.points, zips = data.boston.by_zip, shapes = data.boston.shapes;
+  const pts = data.falmouth.points, zips = data.boston.by_zip, shapes = data.boston.shapes, look = data.lookalike || [];
   const M_PER_PERMIT = 15;
   const lons = pts.map(p => p.lon), lats = pts.map(p => p.lat);
   const FAL = [(Math.min(...lons) + Math.max(...lons)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2];
@@ -203,6 +203,14 @@ export function init(el, data, { onPick, caption }) {
       layout: { "text-field": ["format", ["get", "zip"], { "font-scale": 1 }, "\n", {}, ["concat", ["to-string", ["get", "n"]], " permits"], { "font-scale": 0.8 }],
         "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": false },
       paint: { "text-color": P.text, "text-halo-color": P.halo, "text-halo-width": 1.6 } });
+    // Rebuild lookalikes: density of the top 10% Falmouth parcels by the Longfellow profile score (no addresses).
+    if (look.length && !map.getSource("wlq-look")) map.addSource("wlq-look", { type: "geojson", data: { type: "FeatureCollection",
+      features: look.map(([lon, lat]) => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: {} })) } });
+    if (look.length && !map.getLayer("wlq-look-heat")) map.addLayer({ id: "wlq-look-heat", type: "heatmap", source: "wlq-look", maxzoom: 15.5,
+      paint: { "heatmap-weight": 1, "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 9, 0.5, 13, 1.4],
+        "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 9, 5, 12, 14, 15, 30],
+        "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", 0.2, P.zipLo, 0.55, P.zipMid, 1, P.zipHi],
+        "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.7, 15.5, 0] } }, "wlq-zip-line");
     if (!map.getLayer("wlq-three")) map.addLayer(layer);
   }
   map.on("style.load", addLayers);

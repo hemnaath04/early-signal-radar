@@ -396,8 +396,21 @@ async function loadEval(){
    ${takeaway(e.arms)}
    <ul class="notes">${e.caveats.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></section>`;
   h+=`<section class="blk"><h2>Where each approach was wrong (real permits)</h2>${Object.entries(e.misses).map(([arm,m])=>`<details><summary>${esc(arm)} · ${m.count} wrong</summary><div class="tbl"><table class="t"><thead><tr><th>Scope text</th><th class="r">Declared</th><th>Said</th></tr></thead><tbody>${m.examples.map(x=>`<tr><td class="small">${esc(x.scope_text)}${x.reason?`<div class="mag">“${esc(x.reason)}”</div>`:""}</td><td class="r">${usd(x.declared_valuation)}</td><td>${x.pred?"$250K+":"under"}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}</section>`;
-  h+=`<section class="blk" id="human"></section>`;
-  $("#evalout").innerHTML=h; loadHuman();
+  h+=`<section class="blk" id="look"></section><section class="blk" id="human"></section>`;
+  $("#evalout").innerHTML=h; loadLookalike(); loadHuman();
+}
+async function loadLookalike(){
+  const L=await get("/api/lookalike"); if(!L.results) return;
+  const B=L.results.big, R=L.results.rebuild, prof=B.arms[0], val=B.arms[1], top=a=>a.at.find(x=>x.top_pct===10);
+  const row=a=>`<tr><td><b>${esc(a.arm)}</b></td><td class="r">${a.auc.toFixed(2)}</td>${a.at.map(x=>`<td class="r">${x.hits} of ${x.of} · ${x.lift.toFixed(1)}×</td>`).join("")}</tr>`;
+  const tbl=(t,arms)=>`<div class="tbl"><table class="t"><thead><tr><th>Ranking (${esc(t)})</th><th class="r">AUC</th><th class="r">Top 5%</th><th class="r">Top 10%</th><th class="r">Top 20%</th></tr></thead><tbody>${arms.map(row).join("")}</tbody></table></div>`;
+  $("#look").innerHTML=`<h2>Can public records spot a rebuild before anyone files?</h2>
+   <p class="lede">Every one of Falmouth's ${L.parcels_residential.toLocaleString()} residential parcels is scored on its FY${L.parcel_fy.join("/")} assessor record: land worth far more than the house, an older house, a valuable lot, a recent sale. The points were written from Longfellow's own projects (like the 932 sf Surf Drive cottage they replaced) before the test was run. Then the score is checked against what really happened: which parcels later had a big-project filing at the Conservation Commission in 2025–26. All computed by code, no model.</p>
+   ${tbl(`any big project, ${B.positives} parcels`,B.arms)}
+   ${tbl(`teardown or new home, ${R.positives} parcels`,R.arms)}
+   <p class="takeaway">The top 10% of parcels by the Longfellow score held ${top(prof).hits} of the ${B.positives} later big-project filings, ${top(prof).lift.toFixed(1)}× what picking at random would find; sorting by assessed value alone finds ${top(val).hits}. For teardowns and new homes it is ${top(R.arms[0]).hits} of ${R.positives} (${top(R.arms[0]).lift.toFixed(1)}×). Land share on its own ranks well overall but finds almost nothing in the top 5%, and the "small house" and "vacant land" points add nothing, so they would be the first weights to revisit. These parcels have not filed yet when they are found, which is the point: it reaches owners before a designer is hired. The map shows them as a density layer, never as addresses.</p>
+   <details><summary class="small">Which reasons carry the signal</summary><div class="tbl"><table class="t"><thead><tr><th>Reason</th><th class="r">Parcels</th><th class="r">Later big filing</th><th class="r">Lift</th></tr></thead><tbody>${L.reasons.map(x=>`<tr><td>${esc(x.reason)}</td><td class="r">${x.parcels.toLocaleString()}</td><td class="r">${x.with_big_filing}</td><td class="r">${x.lift.toFixed(1)}×</td></tr>`).join("")}</tbody></table></div></details>
+   <ul class="notes">${L.caveats.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`;
 }
 async function loadHuman(){
   const [s,he]=await Promise.all([get("/api/labels"),get("/api/human_eval")]);
@@ -414,11 +427,12 @@ async function loadHuman(){
 /* ---------------- Map ---------------- */
 async function loadMap(){
   const m=await get("/api/market"); const bz=m.boston.by_zip; const fp=m.falmouth.points;
+  try{ const L=await get("/api/lookalike"); m.lookalike=L.top10_points||[]; }catch(e){ m.lookalike=[]; }
   const vill=Object.entries(m.falmouth.by_village).sort((a,b)=>b[1].big-a[1].big);
   const strong=fp.filter(p=>p.fit==="strong").length, bn=bz.reduce((a,z)=>a+z.n,0), btot=bz.reduce((a,z)=>a+z.total,0);
   const unplaced=RADAR?RADAR.candidates.length-fp.length:0;
   $("#mapout").innerHTML=`<section><h2>Where big home projects are being planned right now</h2>
-   <p class="lede">Aggregate counts only, no people. Magenta beams are Falmouth filings a model rated strong or possible; beam height is the rank score. Raised blocks are Boston ZIP codes drawn on their real Census boundaries, raised 15 m for every residential permit at $250K+ issued since ${esc(m.boston.since)} and shaded from shoal blue to full ink as the count grows, all counted by code. Candidate areas for location-targeted ads, to test against what the ad accounts already show.</p>
+   <p class="lede">Aggregate counts only, no people. Magenta beams are Falmouth filings a model rated strong or possible; beam height is the rank score. Raised blocks are Boston ZIP codes drawn on their real Census boundaries, raised 15 m for every residential permit at $250K+ issued since ${esc(m.boston.since)} and shaded from shoal blue to full ink as the count grows, all counted by code. The haze in Falmouth is the top 10% of parcels by the rebuild-lookalike score from the Eval tab, places that look like Longfellow's past rebuilds before anyone has filed, drawn as density and never as addresses. Candidate areas for location-targeted ads, to test against what the ad accounts already show.</p>
    <div class="courses"><div class="course">${legs([leg(fp.length,"Falmouth filings on the chart",true),leg(strong,"of them strong fits, with pulsing rings",true)])}</div>
     <div class="course">${legs([leg(bn,"Boston permits at $250K+ in 12 months"),leg(btot,"declared on those permits",false,"usdm")])}</div></div>
    ${unplaced>0?`<p class="small muted" style="margin:10px 0 0">${unplaced} more Falmouth candidates stay on the Radar list only: the geocoder matched a different street (Beach St came back as Beach Rd) or found nothing, so their location is not trusted.</p>`:""}
@@ -426,7 +440,7 @@ async function loadMap(){
     <div class="mctl"><div class="seg" role="group" aria-label="Map view"><button aria-pressed="true" data-z="falmouth">Falmouth</button><button aria-pressed="false" data-z="boston">Boston</button><button aria-pressed="false" data-z="both">Both</button></div>
      <button class="btn primary" id="tour" type="button">${ic("arrow")}<span>Play tour</span></button></div>
     <div class="mcap" id="mcap" aria-live="polite"></div>
-    <div class="mleg"><span><i class="beam" style="background:var(--mag)"></i>Strong fit filing (model)</span><span><i class="beam" style="background:var(--mag-2);opacity:.55"></i>Possible fit filing (model)</span><span><i style="background:linear-gradient(90deg,#cfe3ef,#4f7595,var(--ink))"></i>Boston ZIP: 15 m per $250K+ permit (code)</span><span><i style="background:var(--ink);transform:rotate(45deg) scale(.8)"></i>Longfellow office</span></div></div>
+    <div class="mleg"><span><i class="beam" style="background:var(--mag)"></i>Strong fit filing (model)</span><span><i class="beam" style="background:var(--mag-2);opacity:.55"></i>Possible fit filing (model)</span><span><i style="background:linear-gradient(90deg,#cfe3ef,#4f7595,var(--ink))"></i>Boston ZIP: 15 m per $250K+ permit (code)</span><span><i style="background:radial-gradient(circle,var(--ink),#4f7595 55%,#cfe3ef)"></i>Falmouth rebuild lookalikes, top 10% (code)</span><span><i style="background:var(--ink);transform:rotate(45deg) scale(.8)"></i>Longfellow office</span></div></div>
    <p class="small muted" style="margin:14px 0 0">${matchMedia("(pointer: coarse)").matches?"Tap a beam to open that filing on the Radar tab. Use two fingers to move, zoom and tilt the map.":"Click a beam to open that filing on the Radar tab. Ctrl or ⌘ + scroll to zoom, right-drag to tilt."} Basemap: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.</p></section>
    <div class="grid2"><section class="blk"><h2>Falmouth by village</h2><div class="tbl"><table class="t"><thead><tr><th>Village</th><th class="r">Filings</th><th class="r">Strong fits</th></tr></thead><tbody>${vill.map(([v,c])=>`<tr><td>${esc(v)}</td><td class="r">${c.all}</td><td class="r mag">${c.big}</td></tr>`).join("")}</tbody></table></div></section>
    <section class="blk"><h2>Boston: top ZIP codes, $250K+ residential</h2><div class="tbl"><table class="t"><thead><tr><th>ZIP</th><th>Area</th><th class="r">Permits</th><th class="r">Declared total</th></tr></thead><tbody>${bz.slice(0,12).map(z=>`<tr><td>${esc(z.zip)}</td><td>${esc(z.neighborhood)}</td><td class="r">${z.n}</td><td class="r">${usd(z.total)}</td></tr>`).join("")}</tbody></table></div></section></div>`;
