@@ -252,7 +252,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const ic=(n,cls="i")=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const courseArrow=`<svg class="arrow" viewBox="0 0 46 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 7h41M36 2l6 5-6 5"/></svg>`;
 const usd=n=>"$"+Math.round(n).toLocaleString();
-const cents=n=>n<0.01?`$${n.toFixed(4)}`:`$${n.toFixed(2)}`;
+const cents=n=>n>0&&n<0.0001?`$${n.toFixed(5)}`:n<0.01?`$${n.toFixed(4)}`:`$${n.toFixed(2)}`;
 const human=s=>String(s??"").replace(/_/g," ");
 const pct=x=>`${Math.round(x*100)}%`;
 /* data-static="1" is the GitHub Pages copy: JSON snapshots instead of the API, read-only. */
@@ -374,11 +374,13 @@ async function dive(k,refresh){
 
 /* ---------------- Eval ---------------- */
 function takeaway(arms){
-  const rules=arms.filter(a=>!a.model), models=arms.filter(a=>a.model).sort((a,b)=>a.cost_per_1k-b.cost_per_1k);
+  const rules=arms.filter(a=>!a.model), models=arms.filter(a=>a.model&&a.kind!=="classifier").sort((a,b)=>a.cost_per_1k-b.cost_per_1k), clf=arms.find(a=>a.kind==="classifier");
   if(!models.length) return "";
   const q=rules.reduce((a,b)=>a.f1>b.f1?a:b), small=models[0], big=models[models.length-1];
   let t=`The best free query (${esc(q.arm.split(" (")[0])}) gets F1 ${q.f1.toFixed(2)}. Reading the text with <span class="mag">${esc(small.arm)}</span> lifts that to ${small.f1.toFixed(2)} for ${cents(small.cost_per_1k)} per 1,000 permits, and cuts false alarms on $100–249K jobs from ${esc(q.hard_negative_false_alarms)} to ${esc(small.hard_negative_false_alarms)}.`;
   if(big!==small) t+=` <span class="mag">${esc(big.arm)}</span> adds ${(big.f1-small.f1).toFixed(2)} F1 at ${Math.round(big.cost_per_1k/small.cost_per_1k)}× the cost.`;
+  if(clf&&clf.compare){const c=clf.compare, r=clf.f1_runs||[clf.f1];
+    t+=` <span class="mag">${esc(clf.arm)}</span> answers one yes/no question instead of writing text: F1 ${Math.min(...r).toFixed(2)}–${Math.max(...r).toFixed(2)} over ${clf.runs} runs for ${cents(clf.cost_per_1k)} per 1,000 permits at ${clf.median_ms} ms each. Against ${esc(c.vs)} that is a tie (F1 gap ${c.f1_gap>=0?"+":""}${c.f1_gap.toFixed(2)}, 95% interval ${c.ci95[0].toFixed(2)} to ${c.ci95[1].toFixed(2)}) at ${(small.cost_per_1k/clf.cost_per_1k).toFixed(1)}× lower cost and ${Math.round(small.median_ms/clf.median_ms)}× lower latency, but it leans toward recall: false alarms on $100–249K jobs go up to ${esc(clf.hard_negative_false_alarms)}.`;}
   t+=` Every approach misses about a third of big jobs. In the small model's 78 misses on run 1 (checked by hand), only 5 had thin text; most are expensive versions of ordinary-sounding work (a $315K bathroom gut in a high-end unit, a $987K roof on a housing project). Scope words don't carry price, so the next input to add is the building itself (assessed value, units, size) from parcel data.`;
   return `<p class="takeaway">${t}</p>`;
 }
