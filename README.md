@@ -7,3 +7,5 @@ Black ink is computed by code from public records; magenta is written or judged 
 Aggregate public data only: no owner or applicant names. Data sources and licenses are on
 the Sources tab. Research-agent results are saved runs; live runs and labeling need the
 local server.
+
+Source code, evals and data sources: https://github.com/hemnaath04/longfellow-early-signal-radar
